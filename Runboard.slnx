@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Runboard.App/Runboard.App.csproj" />
+    <Project Path="src/Runboard.Core/Runboard.Core.csproj" />
+    <Project Path="src/Runboard.Infrastructure/Runboard.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Runboard.Tests/Runboard.Tests.csproj" />
+  </Folder>
+</Solution>

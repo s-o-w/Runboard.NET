@@ -26,8 +26,8 @@ namespace Runboard.App
                 var configStore = host.Services.GetRequiredService<IConfigStore>();
                 var providerProbe = host.Services.GetRequiredService<IProviderProbe>();
 
-                Application.Init();
                 AppShell? shell = null;
+                var applicationInitialized = false;
                 try
                 {
                     var config = await configStore.LoadConfigAsync();
@@ -40,9 +40,13 @@ namespace Runboard.App
                             probeResults.Add((provider, probe.IsAvailable));
                         }
 
+                        Application.Init();
+                        applicationInitialized = true;
                         using var wizard = new FirstRunWizard(probeResults);
                         wizard.CurrentStep = wizard.GetFirstStep();
                         Application.Run(wizard);
+                        Application.Shutdown();
+                        applicationInitialized = false;
 
                         if (!wizard.WasCancelled)
                         {
@@ -108,13 +112,18 @@ namespace Runboard.App
                         }
                     }
 
+                    Application.Init();
+                    applicationInitialized = true;
                     shell = host.Services.GetRequiredService<AppShell>();
                     Application.Run(shell);
                 }
                 finally
                 {
                     shell?.Dispose();
-                    Application.Shutdown();
+                    if (applicationInitialized)
+                    {
+                        Application.Shutdown();
+                    }
                     await host.StopAsync();
                 }
             } while (rerunWithReloadedConfig);

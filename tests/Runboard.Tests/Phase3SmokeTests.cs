@@ -2,6 +2,7 @@ using Runboard.App.UI.Screens;
 using Runboard.App.UI.Shell;
 using Runboard.Core.Interfaces;
 using Runboard.Core.Models;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Runboard.Tests;
 
@@ -26,6 +27,37 @@ public class Phase3SmokeTests
         var screen = new DashboardScreen(new FakeSessionManager(), config, appState);
         var ex = Record.Exception(() => screen.Build());
         Assert.Null(ex);
+    }
+
+    [Fact]
+    public void AppShell_Constructor_ComposesDashboardSynchronously()
+    {
+        var config = new Config(
+            new VaultConfig("/tmp/vault"),
+            new RuntimeConfig("/tmp/logs", "/tmp/sessions"),
+            new List<Provider> { new("claude", "Claude", "claude", "claude") },
+            new List<Repo> { new("repo", "Repo", "/tmp/repo", "/tmp/repo-worktrees") },
+            new List<CredentialProfile>());
+
+        var appState = new AppState
+        {
+            VaultValidation = new VaultValidationResult(true, new List<string> { "AI/SessionNotes" }, new List<string>())
+        };
+
+        var services = new ServiceCollection()
+            .AddSingleton(config)
+            .AddSingleton(appState)
+            .AddSingleton<ISessionManager>(new FakeSessionManager())
+            .BuildServiceProvider();
+
+        using var shell = new AppShell(services);
+
+        var screensField = typeof(AppShell).GetField("_screens", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(screensField);
+
+        var screens = Assert.IsType<Dictionary<string, IScreen>>(screensField!.GetValue(shell));
+        Assert.True(screens.ContainsKey("dashboard"));
+        Assert.IsType<DashboardScreen>(screens["dashboard"]);
     }
 
     private sealed class FakeSessionManager : ISessionManager

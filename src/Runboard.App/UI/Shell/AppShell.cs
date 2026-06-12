@@ -31,7 +31,15 @@ namespace Runboard.App.UI.Shell
 
             Add(CreateStatusBar());
 
-            ShowScreen("dashboard");
+            var appState = _services.GetRequiredService<AppState>();
+            if (appState.InitialVaultSessionId.HasValue)
+            {
+                ShowScreenWithArgs("sessions", appState.InitialVaultSessionId.Value);
+            }
+            else
+            {
+                ShowScreen("dashboard");
+            }
         }
 
         public override bool OnKeyDown(Key keyEvent)
@@ -96,6 +104,11 @@ namespace Runboard.App.UI.Shell
 
         private void ShowScreen(string key)
         {
+            ShowScreenWithArgs(key, null);
+        }
+
+        public void ShowScreenWithArgs(string key, object? args)
+        {
             Application.Invoke(() =>
             {
                 if (!_screens.TryGetValue(key, out var screen))
@@ -112,6 +125,12 @@ namespace Runboard.App.UI.Shell
                 view.Height = Dim.Fill();
                 _contentHost.Add(view);
                 _contentHost.SetNeedsDisplay();
+
+                if (args != null && screen is IScreenWithArgs screenWithArgs)
+                {
+                    screenWithArgs.OnArgs(args);
+                }
+
                 view.SetFocus();
             });
         }

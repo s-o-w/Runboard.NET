@@ -39,12 +39,20 @@ namespace Runboard.App.UI.Screens
             };
 
             var vaultPath = AddField(frame, 1, "Vault Path", _config.Vault.Path);
-            var logsPath = AddField(frame, 3, "Logs Path", _config.Runtime.LogsPath);
-            var sessionsPath = AddField(frame, 5, "Sessions Path", _config.Runtime.SessionsPath);
-            var editor = AddField(frame, 7, "Editor", _config.Runtime.Editor);
-            var shell = AddField(frame, 9, "Shell", _config.Runtime.DefaultShell);
+            var defaultVaultAgent = AddField(frame, 3, "Default vault agent", _config.Vault.DefaultVaultProviderId);
+            frame.Add(new Label
+            {
+                X = 20,
+                Y = 4,
+                Text = "Provider ID - must match a configured provider (e.g. claude, gemini)."
+            });
+            var defaultVaultCredential = AddField(frame, 5, "Default credential profile", _config.Vault.DefaultVaultCredentialProfileId ?? string.Empty);
+            var logsPath = AddField(frame, 7, "Logs Path", _config.Runtime.LogsPath);
+            var sessionsPath = AddField(frame, 9, "Sessions Path", _config.Runtime.SessionsPath);
+            var editor = AddField(frame, 11, "Editor", _config.Runtime.Editor);
+            var shell = AddField(frame, 13, "Shell", _config.Runtime.DefaultShell);
 
-            var save = new Button { X = 2, Y = 12, Text = "Save", IsDefault = true };
+            var save = new Button { X = 2, Y = 16, Text = "Save", IsDefault = true };
             save.Accept += async (_, _) =>
             {
                 try
@@ -57,7 +65,11 @@ namespace Runboard.App.UI.Screens
 
                     var updatedVault = _config.Vault with
                     {
-                        Path = vaultPath.Text.ToString()
+                        Path = vaultPath.Text.ToString(),
+                        DefaultVaultProviderId = defaultVaultAgent.Text.ToString(),
+                        DefaultVaultCredentialProfileId = string.IsNullOrWhiteSpace(defaultVaultCredential.Text.ToString())
+                            ? null
+                            : defaultVaultCredential.Text.ToString()
                     };
 
                     var updatedRuntime = _config.Runtime with

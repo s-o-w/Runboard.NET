@@ -1,9 +1,11 @@
 using Runboard.App.Composition;
+using Runboard.App.UI.Dialogs;
 using Runboard.App.UI.Shell;
 using Runboard.Core.Interfaces;
 using Runboard.Core.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Runboard.Infrastructure.Storage;
 using Terminal.Gui;
 
 namespace Runboard.App
@@ -13,42 +15,109 @@ namespace Runboard.App
     {
         static async Task Main(string[] args)
         {
-            using var host = await ServiceConfiguration.BuildAsync(args);
-            var logger = host.Services.GetRequiredService<ILogger<Program>>();
-            var config = host.Services.GetRequiredService<Config>();
-            var vaultValidator = host.Services.GetRequiredService<IVaultValidator>();
-            var sessionManager = host.Services.GetRequiredService<ISessionManager>();
-            var appState = host.Services.GetRequiredService<AppState>();
+            var rerunWithReloadedConfig = false;
 
-            var vaultValidation = await vaultValidator.ValidateAsync(config.Vault);
-            appState.VaultValidation = vaultValidation;
-            if (!vaultValidation.VaultExists)
+            do
             {
-                logger.LogWarning("Configured vault path does not exist: {VaultPath}", config.Vault.Path);
-            }
+                rerunWithReloadedConfig = false;
+                using var host = await ServiceConfiguration.BuildAsync(args);
 
-            if (vaultValidation.MissingFolders.Count > 0)
-            {
-                logger.LogWarning(
-                    "Vault validation missing expected entries: {MissingEntries}",
-                    string.Join(", ", vaultValidation.MissingFolders));
-            }
+                var logger = host.Services.GetRequiredService<ILogger<Program>>();
+                var configStore = host.Services.GetRequiredService<IConfigStore>();
+                var providerProbe = host.Services.GetRequiredService<IProviderProbe>();
 
-            await sessionManager.LoadPersistedAsync();
+                Application.Init();
+                AppShell? shell = null;
+                try
+                {
+                    var config = await configStore.LoadConfigAsync();
+                    if (YamlConfigStore.IsFirstRun(config))
+                    {
+                        var probeResults = new List<(Provider provider, bool available)>();
+                        foreach (var provider in config.Providers)
+                        {
+                            var probe = await providerProbe.TestAsync(provider);
+                            probeResults.Add((provider, probe.IsAvailable));
+                        }
 
-            Application.Init();
-            AppShell? shell = null;
-            try
-            {
-                shell = host.Services.GetRequiredService<AppShell>();
-                Application.Run(shell);
-            }
-            finally
-            {
-                shell?.Dispose();
-                Application.Shutdown();
-                await host.StopAsync();
-            }
+                        using var wizard = new FirstRunWizard(probeResults);
+                        wizard.CurrentStep = wizard.GetFirstStep();
+                        Application.Run(wizard);
+
+                        if (!wizard.WasCancelled)
+                        {
+                            var updatedVault = config.Vault with
+                            {
+                                Path = wizard.NotesPath,
+                                DefaultVaultProviderId = wizard.SelectedProviderId ?? string.Empty,
+                                DefaultVaultCredentialProfileId = wizard.SelectedCredentialProfileId
+                            };
+
+                            var updatedConfig = config with { Vault = updatedVault };
+                            await configStore.SaveConfigAsync(updatedConfig);
+                            rerunWithReloadedConfig = true;
+                            continue;
+                        }
+                    }
+
+                    config = await configStore.LoadConfigAsync();
+                    var vaultValidator = host.Services.GetRequiredService<IVaultValidator>();
+                    var sessionManager = host.Services.GetRequiredService<ISessionManager>();
+                    var appState = host.Services.GetRequiredService<AppState>();
+
+                    var vaultValidation = await vaultValidator.ValidateAsync(config.Vault);
+                    appState.IsFirstRun = YamlConfigStore.IsFirstRun(config);
+                    appState.VaultValidation = vaultValidation;
+                    if (!vaultValidation.VaultExists)
+                    {
+                        logger.LogWarning("Configured vault path does not exist: {VaultPath}", config.Vault.Path);
+                    }
+
+                    if (vaultValidation.MissingFolders.Count > 0)
+                    {
+                        logger.LogWarning(
+                            "Vault validation missing expected entries: {MissingEntries}",
+                            string.Join(", ", vaultValidation.MissingFolders));
+                    }
+
+                    await sessionManager.LoadPersistedAsync();
+
+                    if (!string.IsNullOrWhiteSpace(config.Vault.DefaultVaultProviderId)
+                        && vaultValidation.VaultExists)
+                    {
+                        var request = new NewSessionRequest(
+                            Name: "vault",
+                            Kind: SessionKind.Vault,
+                            ProviderId: config.Vault.DefaultVaultProviderId,
+                            CredentialProfileId: config.Vault.DefaultVaultCredentialProfileId,
+                            RepoId: null,
+                            WorktreePath: null,
+                            Branch: null,
+                            BaseBranch: null,
+                            PlanPath: null,
+                            WorkingDirectory: config.Vault.Path);
+
+                        try
+                        {
+                            var session = await sessionManager.CreateAndStartAsync(request, CancellationToken.None);
+                            appState.InitialVaultSessionId = session.Id;
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning(ex, "Auto-start vault session failed - proceeding to dashboard");
+                        }
+                    }
+
+                    shell = host.Services.GetRequiredService<AppShell>();
+                    Application.Run(shell);
+                }
+                finally
+                {
+                    shell?.Dispose();
+                    Application.Shutdown();
+                    await host.StopAsync();
+                }
+            } while (rerunWithReloadedConfig);
         }
     }
 }

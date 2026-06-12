@@ -39,8 +39,18 @@ namespace Runboard.Infrastructure.Storage
         public string GlobalSkillsPath { get; set; } = "AI/claude-home/skills";
         public string VaultSkillsPath { get; set; } = ".claude/skills";
         public string Environment { get; set; } = "work";
+        public string DefaultVaultProviderId { get; set; } = string.Empty;
+        public string? DefaultVaultCredentialProfileId { get; set; }
 
-        public VaultConfig ToDomain() => new(Path, SessionNotesPath, MemoryIndexPath, GlobalSkillsPath, VaultSkillsPath, Environment);
+        public VaultConfig ToDomain() => new(
+            Path,
+            SessionNotesPath,
+            MemoryIndexPath,
+            GlobalSkillsPath,
+            VaultSkillsPath,
+            Environment,
+            DefaultVaultProviderId,
+            DefaultVaultCredentialProfileId);
 
         public static VaultConfigDto FromDomain(VaultConfig config)
         {
@@ -51,7 +61,9 @@ namespace Runboard.Infrastructure.Storage
                 MemoryIndexPath = config.MemoryIndexPath,
                 GlobalSkillsPath = config.GlobalSkillsPath,
                 VaultSkillsPath = config.VaultSkillsPath,
-                Environment = config.Environment
+                Environment = config.Environment,
+                DefaultVaultProviderId = config.DefaultVaultProviderId,
+                DefaultVaultCredentialProfileId = config.DefaultVaultCredentialProfileId
             };
         }
     }

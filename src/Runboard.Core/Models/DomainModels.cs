@@ -108,7 +108,9 @@ namespace Runboard.Core.Models
         string MemoryIndexPath = "AI/memory/MEMORY.md",
         string GlobalSkillsPath = "AI/claude-home/skills",
         string VaultSkillsPath = ".claude/skills",
-        string Environment = "work"
+        string Environment = "work",
+        string DefaultVaultProviderId = "",
+        string? DefaultVaultCredentialProfileId = null
     );
 
     public record RuntimeConfig(

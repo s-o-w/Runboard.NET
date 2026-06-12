@@ -6,5 +6,7 @@ namespace Runboard.App.UI.Shell
     public class AppState
     {
         public VaultValidationResult? VaultValidation { get; set; }
+        public bool IsFirstRun { get; set; }
+        public Guid? InitialVaultSessionId { get; set; }
     }
 }

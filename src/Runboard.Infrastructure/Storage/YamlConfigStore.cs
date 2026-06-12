@@ -52,11 +52,16 @@ namespace Runboard.Infrastructure.Storage
             await File.WriteAllTextAsync(_configPath, yaml);
         }
 
+        public static bool IsFirstRun(Config config)
+        {
+            return string.IsNullOrWhiteSpace(config.Vault.Path);
+        }
+
         private Config CreateDefaultConfig()
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             return new Config(
-                new VaultConfig(Path.Combine(home, "vaults", "SecondBrain")),
+                new VaultConfig(Path: string.Empty, DefaultVaultProviderId: string.Empty),
                 new RuntimeConfig(
                     Path.Combine(home, ".local", "share", "agentdesk", "logs"),
                     Path.Combine(home, ".local", "share", "agentdesk", "sessions"),

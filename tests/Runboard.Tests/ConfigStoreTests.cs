@@ -15,7 +15,15 @@ public class ConfigStoreTests
             var configPath = Path.Combine(tempDir, "config.yaml");
             var store = new YamlConfigStore(configPath);
             var config = new Config(
-                new VaultConfig(Path.Combine(tempDir, "vault"), "AI/SessionNotes", "AI/memory/MEMORY.md"),
+                new VaultConfig(
+                    Path.Combine(tempDir, "vault"),
+                    "AI/SessionNotes",
+                    "AI/memory/MEMORY.md",
+                    "AI/claude-home/skills",
+                    ".claude/skills",
+                    "work",
+                    "claude",
+                    "claude-work"),
                 new RuntimeConfig(Path.Combine(tempDir, "logs"), Path.Combine(tempDir, "sessions"), "/bin/zsh"),
                 new List<Provider>
                 {
@@ -47,6 +55,8 @@ public class ConfigStoreTests
             Assert.Equal(config.Repos[0].ValidationCommands, loaded.Repos[0].ValidationCommands);
             Assert.Equal(config.Repos[0].WindowsValidationCommand, loaded.Repos[0].WindowsValidationCommand);
             Assert.Equal(config.CredentialProfiles, loaded.CredentialProfiles);
+            Assert.Equal("claude", loaded.Vault.DefaultVaultProviderId);
+            Assert.Equal("claude-work", loaded.Vault.DefaultVaultCredentialProfileId);
         }
         finally
         {
